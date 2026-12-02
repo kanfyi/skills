@@ -17,7 +17,7 @@ Install or update this skill with `npx skills add kanfyi/skills`
 
 1. If the kan MCP tools are available in your session — `create_site`,
    `update_site`, `get_site`, `list_sites`, `create_upload_ticket`,
-   `read_site_files` — use them.
+   `read_site_files`, `list_projects`, `create_project` — use them.
 2. Otherwise use the HTTP door below with curl. Both doors accept the same
    payloads and enforce the same limits; only the MCP door reports the full
    publish outcome or reads a site's files back. Over curl you can read any
@@ -149,6 +149,29 @@ both cases, and a `404` at the site URL does not distinguish them either.
 For the full outcome use the MCP `get_site` tool or tell the human to check
 the dashboard. This asymmetry is why the MCP door is preferred when
 available.
+
+## Projects
+
+A project is a named group of the owner's sites. It only sorts their dashboard
+list: it changes nothing about a site's address, who can open it, or whether
+it is live. An account holds up to 10 projects, and a site is in at most one.
+
+- Pass `project` only when the human named one. Otherwise leave it out: a site
+  in no project is fine.
+- `list_projects` shows the account's projects with their ids. Call
+  `create_project {name}` only when the human asked for a project by that name
+  and it is not in the list. Asking for a name that exists (ignoring case)
+  returns that project instead of making a second one.
+- MCP: `project` (an id or a name) on `create_site`, on `create_upload_ticket`
+  without `site`, and on `update_site` to move a site; `""` takes it out. The
+  outcome names the site's project.
+- HTTP: `?project=<id>` on `POST /api/publish` or `POST /api/tickets` for a new
+  site (an id, not a name), or `PATCH /api/sites/{id}` with
+  `{"project": "<id or name>"}` to move one, `""` to take it out.
+- "No project named …" means the account has none by that name. Tell the human
+  and ask; do not create one under a similar name or retry variations.
+- Renaming and deleting a project are the human's, in the dashboard. No tool
+  does either.
 
 ## Reading a site
 
