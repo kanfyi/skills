@@ -168,9 +168,9 @@ and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later, and
   everything else is on stderr.
 - `kan status --site <id>` reads the outcome again, with the same exit codes.
 - `kan serve [<dir>]` (0.3.0+) previews the folder on localhost the way
-  kan.fyi serves it, with no token and no network request. A path that will
-  404 on kan.fyi 404s there too, and the terminal says why. It runs until
-  stopped, so start it in the background: `kan serve dist --port 0 > url.txt &`,
+  kan.fyi serves it. It needs no token and sends nothing from the folder.
+  A path that will 404 on kan.fyi 404s there too, and the terminal says why.
+  It runs until stopped, so start it in the background: `kan serve dist --port 0 > url.txt &`,
   read the URL from `url.txt`, and stop it when you are done.
 - `kan check [<dir>]` (0.3.0+) says what a folder is: files to publish, an
   app with the command that builds it and the folder to publish, or why
