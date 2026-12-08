@@ -1,6 +1,6 @@
 ---
 name: kan-publish
-description: Publish static sites to kan.fyi from an AI agent. Use when asked to publish, update, or check a site on kan.fyi — covers choosing the right transport (kan MCP tools or the bearer HTTP door), shaping a payload that publishes cleanly, reading the five publish outcomes, and handling the access token safely.
+description: Publish static sites to kan.fyi from an AI agent. Use when asked to publish, update, or check a site on kan.fyi — covers choosing the right door (kan MCP tools, the kan CLI for a folder on disk, or the bearer HTTP API), previewing a folder with kan serve, shaping a payload that publishes cleanly, reading the five publish outcomes, and handling the access token safely.
 ---
 
 # Publishing to kan.fyi
@@ -21,11 +21,21 @@ Install or update this skill with `npx skills add kanfyi/skills`
 1. If the kan MCP tools are available in your session — `create_site`,
    `update_site`, `get_site`, `list_sites`, `create_upload_ticket`,
    `read_site_files`, `list_projects`, `create_project` — use them.
-2. Otherwise use the HTTP door below with curl. Both doors accept the same
-   payloads and enforce the same limits; only the MCP door reports the full
-   publish outcome or reads a site's files back. Over curl you can read any
-   live public site by fetching its URL — but you cannot list its files, and
-   you cannot read your own private site that way.
+   They are the only door that creates a site from files written in the
+   conversation, reads a site's files back, or files a site under a project.
+2. You have a shell and the site is a **folder on disk** (a build's `dist/`,
+   an exported site): use the `kan` CLI if it is installed — see Publishing
+   with the kan CLI. One command checks the folder, uploads it, waits, and
+   says by its exit code whether the site is live or held. It only publishes
+   to a site that already exists.
+3. Otherwise use the HTTP door below with curl. Every door accepts the same
+   files and enforces the same limits; only MCP and the CLI report the full
+   publish outcome, and only MCP reads a site's files back. Over curl you can
+   read any live public site by fetching its URL — but you cannot list its
+   files, and you cannot read your own private site that way.
+
+MCP and the CLI mix well: create the site over MCP (or the human creates it
+in the dashboard), then publish its folder with `kan publish`.
 
 ## Credential rules
 
@@ -38,6 +48,9 @@ Install or update this skill with `npx skills add kanfyi/skills`
 - On **401**: stop and tell the human to check or re-mint the token at
   https://app.kan.fyi/settings/tokens. The server answers the identical 401
   for a missing, malformed, and revoked token — retrying cannot succeed.
+- The `kan` CLI reads the same token from `KANFYI_TOKEN`. Pass it for one
+  command without printing it: `KANFYI_TOKEN="$KANFYI_PAT" kan publish …`.
+  Never write it into a file in the folder you publish: the site is public.
 - Rate limited — a **429** from the HTTP door, or a rate-limit tool error
   over MCP? Wait and retry once; if it persists, tell the human rather than
   hammering.
@@ -64,9 +77,9 @@ stored in your client's own config — that is the one file it may live in.
   in one payload is rejected as a case-fold path collision.
 - Small site you just wrote in the conversation — up to 20 files and 512 KB
   total — send it **inline** as `{"files":[{"path":...,"content":...}]}`.
-- Anything bigger, binary-heavy, or already on disk: zip it (up to 30 MB;
-  a site may hold up to 25 MB extracted) and send it through an
-  **upload ticket**.
+- Anything bigger, binary-heavy, or already on disk: `kan publish <folder>`
+  when you have the CLI, otherwise zip it (up to 30 MB; a site may hold up to
+  25 MB extracted) and send it through an **upload ticket**.
 - New accounts hold up to 10 sites; that rises to up to 100 sites once the
   account is approved, which happens after a quick check. An owner who hit the
   10-site limit is emailed when it rises. Publishing to an existing id **replaces all of its content** —
@@ -103,9 +116,11 @@ ignores a site's own `404.html`.
   `images: { unoptimized: true }`; publish `out/`. Without `trailingSlash` every
   route address except `/` (such as `/about`) is a 404 on a direct visit.
 
-Zip the **contents** of the build folder, not the folder itself
-(`cd dist && zip -r ../site.zip .`), so `index.html` is at the top, and send it
-through an upload ticket. Without hash routing or the fallback, dynamic routes work
+With the CLI, publish the build folder itself: `kan publish dist --site <id>`
+(add `--spa on` for a browser-history router), after a look with
+`kan serve dist`. Without it, zip the **contents** of the build folder, not the
+folder itself (`cd dist && zip -r ../site.zip .`), so `index.html` is at the
+top, and send it through an upload ticket. Without hash routing or the fallback, dynamic routes work
 on a direct visit only for ids that were pre-rendered or copied. Full
 recipes: https://docs.kan.fyi/reference/react-and-vite-apps/
 
@@ -127,6 +142,51 @@ recipes: https://docs.kan.fyi/reference/react-and-vite-apps/
 
   Then call `get_site` for the outcome. A ticket is spent by one use, success
   or failure; mint another if you need to retry.
+
+## Publishing with the kan CLI
+
+`kan` is a single binary from
+https://github.com/kanfyi/kan-publish-action/releases (Linux, macOS, Windows).
+Run `kan version` first. If it is missing, **ask the human** before
+downloading it; the install commands, with the checksum check, are at
+https://docs.kan.fyi/agents/kan-cli/. Version 0.2.0 has `publish`, `status`
+and `rename-subdomain`; `kan serve` needs 0.3.0 or later.
+
+- `kan publish <dir> --site <id>` — replaces the whole site with the folder
+  and waits up to 2 minutes for the outcome (`--wait 300s` for longer).
+  `--spa on|off` switches the single-page-app fallback; left out, the site
+  keeps its setting. The site must exist: `kan` never creates one.
+- Publish the **built output**, not the project: `kan` refuses a folder with
+  `package.json` or `node_modules` at its top. It checks the folder by the
+  server's rules before sending anything, and warns about files the site
+  cannot serve and a missing top-level `index.html`. Read the warnings.
+- stdout carries only the live URL (`url="$(kan publish dist --site <id>)"`);
+  everything else is on stderr.
+- `kan status --site <id>` reads the outcome again, with the same exit codes.
+- `kan serve [<dir>]` (0.3.0+) previews the folder on localhost the way
+  kan.fyi serves it, with no token and no network request. A path that will
+  404 on kan.fyi 404s there too, and the terminal says why. It runs until
+  stopped, so start it in the background: `kan serve dist --port 0 > url.txt &`,
+  read the URL from `url.txt`, and stop it when you are done.
+- `kan rename-subdomain <id> <new-id>` — the same rename rules as
+  `update_site {site, subdomain}`.
+
+| exit | outcome | what you do |
+|---|---|---|
+| 0 | `live` | report the URL from stdout |
+| 1 | `failed`, `unpublished`, or an error | read stderr, fix exactly what it names, publish again to the SAME id. On `KANFYI_TOKEN` errors, stop and ask the human |
+| 2 | `held` | nothing. **Never publish again** — tell the human it is in review |
+| 3 | `pending` when the wait ran out | `kan status --site <id>` later; do not publish again |
+
+Not in a release yet, so do not run them: a check command that names an app's
+framework, build command and output folder; a build command; a help command
+(`kan publish --help` prints the usage today); and a browser sign-in that
+stores the token. Until a release has them, build with the app's own script
+(`npm run build`) and publish its output folder.
+
+In GitHub Actions use `kanfyi/kan-publish-action@v1` with `token`, `site` and
+`dir` inputs; it runs the same `kan publish`. Keep the token on that step
+only, never on the build step.
 
 ## Publishing over HTTP
 
@@ -235,7 +295,7 @@ flag is a warning, not a cleaning.
 | `held` | queued for human review — something in the upload needs a look before it is served | **nothing. Never retry a held publish** — the content is already queued, and retrying cannot speed it up. Tell the human it is in review. |
 | `failed` | the publish did not complete; the reason is in the answer | fix exactly what the reason names, then `update_site` with the SAME id |
 | `unpublished` | not currently being served | report it; republish only if the human asks |
-| `pending` | still publishing | call `get_site` again in a few seconds |
+| `pending` | still publishing | call `get_site` (or `kan status`) again in a few seconds |
 
 The one rule that outranks all others: **never create a second site because
 the first answer was `held`, `pending`, or unclear.** The publish you already
