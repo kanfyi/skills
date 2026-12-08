@@ -1,6 +1,6 @@
 ---
 name: kan-publish
-description: Publish static sites to kan.fyi from an AI agent. Use when asked to publish, update, or check a site on kan.fyi — covers choosing the right door (kan MCP tools, the kan CLI for a folder on disk, or the bearer HTTP API), previewing a folder with kan serve, shaping a payload that publishes cleanly, reading the five publish outcomes, and handling the access token safely.
+description: Publish static sites to kan.fyi from an AI agent. Use when asked to publish, update, or check a site on kan.fyi. Covers choosing the right door (kan MCP tools, the kan CLI for a folder on disk, or the bearer HTTP API), building an app with kan check and kan build (0.4.0+), previewing a folder with kan serve, shaping a payload that publishes cleanly, reading the five publish outcomes, and handling the access token safely.
 ---
 
 # Publishing to kan.fyi
@@ -150,7 +150,8 @@ https://github.com/kanfyi/kan-publish-action/releases (Linux, macOS, Windows).
 Run `kan version` first. If it is missing, **ask the human** before
 downloading it; the install commands, with the checksum check, are at
 https://docs.kan.fyi/agents/kan-cli/. Version 0.2.0 has `publish`, `status`
-and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later.
+and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later, and
+`kan build` needs 0.4.0 or later.
 
 - `kan publish <dir> --site <id>` — replaces the whole site with the folder
   and waits up to 2 minutes for the outcome (`--wait 300s` for longer).
@@ -174,10 +175,31 @@ and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later.
 - `kan check [<dir>]` (0.3.0+) says what a folder is: files to publish, an
   app with the command that builds it and the folder to publish, or why
   kan.fyi cannot host it. It runs nothing, needs no token and writes only to
-  stderr; exit 0 means nothing it found stands in the way. In 0.3.0 it calls
-  an app built with a tool it does not know (Parcel, webpack) files to
-  publish: if the folder's `package.json` has a `build` script, run it and
-  check the folder it writes instead.
+  stderr; exit 0 means nothing it found stands in the way. From 0.4.0 it
+  exits 1 for an `index.html` beside a `build` script of a tool it does not
+  know (Parcel, webpack), or beside a `node_modules`: either may be an app's
+  source. In 0.3.0 it calls both files to publish, so if the folder's
+  `package.json` has a `build` script, run it and check the folder it writes
+  instead. From 0.5.0 it also checks a built folder's names, sizes and file
+  types as `kan publish` does, says which files a publish leaves out and which
+  page names them, and exits 1 for a folder those checks refuse. The
+  frameworks it knows and the setting each needs:
+  https://docs.kan.fyi/reference/frameworks/
+- `kan build [<dir>]` (0.4.0+) runs the app's own build script, the one
+  `kan check` names (`npm run build`, or pnpm, yarn or bun), and nothing
+  else. It installs nothing: run the install first. An app set up to need a
+  server is not built, and gets the `kan check` report. On exit 0, stdout is
+  the folder to publish, such as `./dist`, and nothing else; on exit 1 stdout
+  is empty, so read stderr and do not publish. Publish the folder with
+  `kan publish <folder> --site <id>` as a separate command, adding
+  `--spa on` when the `Next:` lines on stderr end in it. Never pass
+  `kan build`'s output to `kan publish` inside `$( )`: the shell drops
+  `kan build`'s exit code there. The build is the app's own code and runs as
+  the human, so build only an app they asked you to build. It starts without
+  any `KANFYI_` variable, `KANFYI_PAT` included, which keeps the token out of
+  the build's environment and no more: do not tell the human a build cannot
+  read it. When `kan build` is stopped, the build script can run on to its end
+  on Windows and where `/bin/sh` is dash (Ubuntu). It has not run on macOS.
 - `kan rename-subdomain <id> <new-id>` — the same rename rules as
   `update_site {site, subdomain}`.
 
@@ -189,10 +211,11 @@ and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later.
 | 2 | `held` | nothing. **Never publish again** — tell the human it is in review |
 | 3 | `pending` when the wait ran out | `kan status --site <id>` later; do not publish again |
 
-Not in a release yet, so do not run them: a build command; a help command
-(`kan publish --help` prints the usage today); and a browser sign-in that
-stores the token. Until a release has them, build with the app's own script
-(`npm run build`) and publish its output folder.
+`kan build` needs 0.4.0 or later, as `kan version` says. With an older `kan`,
+build with the app's own script (`npm run build`) and publish its output
+folder. `kan help` (0.4.0+) lists the commands, and `--help` after a command
+prints its usage. Not in a release yet: a browser sign-in that stores the
+token. Do not run it.
 
 In GitHub Actions use `kanfyi/kan-publish-action@v1` with `token`, `site` and
 `dir` inputs; it runs the same `kan publish`. Keep the token on that step
