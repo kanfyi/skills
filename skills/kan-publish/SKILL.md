@@ -150,14 +150,17 @@ https://github.com/kanfyi/kan-publish-action/releases (Linux, macOS, Windows).
 Run `kan version` first. If it is missing, **ask the human** before
 downloading it; the install commands, with the checksum check, are at
 https://docs.kan.fyi/agents/kan-cli/. Version 0.2.0 has `publish`, `status`
-and `rename-subdomain`; `kan serve` needs 0.3.0 or later.
+and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later.
 
 - `kan publish <dir> --site <id>` — replaces the whole site with the folder
   and waits up to 2 minutes for the outcome (`--wait 300s` for longer).
   `--spa on|off` switches the single-page-app fallback; left out, the site
   keeps its setting. The site must exist: `kan` never creates one.
-- Publish the **built output**, not the project: `kan` refuses a folder with
-  `package.json` or `node_modules` at its top. It checks the folder by the
+- Publish the **built output** (such as `dist`), never the app's own folder.
+  `kan` refuses a folder with `node_modules` at its top, and one with
+  `package.json` at its top unless it also has an `index.html` there, so an
+  app that is not installed yet can still get through: check the folder you
+  name yourself. It checks the folder by the
   server's rules before sending anything, and warns about files the site
   cannot serve and a missing top-level `index.html`. Read the warnings.
 - stdout carries only the live URL (`url="$(kan publish dist --site <id>)"`);
@@ -168,18 +171,25 @@ and `rename-subdomain`; `kan serve` needs 0.3.0 or later.
   404 on kan.fyi 404s there too, and the terminal says why. It runs until
   stopped, so start it in the background: `kan serve dist --port 0 > url.txt &`,
   read the URL from `url.txt`, and stop it when you are done.
+- `kan check [<dir>]` (0.3.0+) says what a folder is: files to publish, an
+  app with the command that builds it and the folder to publish, or why
+  kan.fyi cannot host it. It runs nothing, needs no token and writes only to
+  stderr; exit 0 means nothing it found stands in the way. In 0.3.0 it calls
+  an app built with a tool it does not know (Parcel, webpack) files to
+  publish: if the folder's `package.json` has a `build` script, run it and
+  check the folder it writes instead.
 - `kan rename-subdomain <id> <new-id>` — the same rename rules as
   `update_site {site, subdomain}`.
 
 | exit | outcome | what you do |
 |---|---|---|
 | 0 | `live` | report the URL from stdout |
-| 1 | `failed`, `unpublished`, or an error | read stderr, fix exactly what it names, publish again to the SAME id. On `KANFYI_TOKEN` errors, stop and ask the human |
+| 1 | `failed` or an error | read stderr, fix exactly what it names, publish again to the SAME id. On `KANFYI_TOKEN` errors, stop and ask the human |
+| 1 | `unpublished` (stderr says `outcome: unpublished`) | report it; publish again only if the human asks |
 | 2 | `held` | nothing. **Never publish again** — tell the human it is in review |
 | 3 | `pending` when the wait ran out | `kan status --site <id>` later; do not publish again |
 
-Not in a release yet, so do not run them: a check command that names an app's
-framework, build command and output folder; a build command; a help command
+Not in a release yet, so do not run them: a build command; a help command
 (`kan publish --help` prints the usage today); and a browser sign-in that
 stores the token. Until a release has them, build with the app's own script
 (`npm run build`) and publish its output folder.
