@@ -1,6 +1,6 @@
 ---
 name: kan-publish
-description: Publish static sites to kan.fyi from an AI agent. Use when asked to publish, update, or check a site on kan.fyi. Covers choosing the right door (kan MCP tools, the kan CLI for a folder on disk, or the bearer HTTP API), building an app with kan check and kan build (0.4.0+), previewing a folder with kan serve, shaping a payload that publishes cleanly, reading the five publish outcomes, and handling the access token safely.
+description: Publish static sites to kan.fyi from an AI agent. Use when asked to publish, update, or check a site on kan.fyi. Covers choosing the right door (kan MCP tools, the onkan CLI for a folder on disk, or the bearer HTTP API), building an app with onkan check and onkan build (0.4.0+), previewing a folder with onkan serve, shaping a payload that publishes cleanly, reading the five publish outcomes, and handling the access token safely.
 ---
 
 # Publishing to kan.fyi
@@ -24,8 +24,8 @@ Install or update this skill with `npx skills add kanfyi/skills`
    They are the only door that creates a site from files written in the
    conversation, reads a site's files back, or files a site under a project.
 2. You have a shell and the site is a **folder on disk** (a build's `dist/`,
-   an exported site): use the `kan` CLI if it is installed — see Publishing
-   with the kan CLI. One command checks the folder, uploads it, waits, and
+   an exported site): use the `onkan` CLI if it is installed — see Publishing
+   with the onkan CLI. One command checks the folder, uploads it, waits, and
    says by its exit code whether the site is live or held. It only publishes
    to a site that already exists.
 3. Otherwise use the HTTP door below with curl. Every door accepts the same
@@ -35,7 +35,7 @@ Install or update this skill with `npx skills add kanfyi/skills`
    files, and you cannot read your own private site that way.
 
 MCP and the CLI mix well: create the site over MCP (or the human creates it
-in the dashboard), then publish its folder with `kan publish`.
+in the dashboard), then publish its folder with `onkan publish`.
 
 ## Credential rules
 
@@ -48,8 +48,8 @@ in the dashboard), then publish its folder with `kan publish`.
 - On **401**: stop and tell the human to check or re-mint the token at
   https://app.kan.fyi/settings/tokens. The server answers the identical 401
   for a missing, malformed, and revoked token — retrying cannot succeed.
-- The `kan` CLI reads the same token from `KANFYI_TOKEN`. Pass it for one
-  command without printing it: `KANFYI_TOKEN="$KANFYI_PAT" kan publish …`.
+- The `onkan` CLI reads the same token from `KANFYI_TOKEN`. Pass it for one
+  command without printing it: `KANFYI_TOKEN="$KANFYI_PAT" onkan publish …`.
   Never write it into a file in the folder you publish: the site is public.
 - Rate limited — a **429** from the HTTP door, or a rate-limit tool error
   over MCP? Wait and retry once; if it persists, tell the human rather than
@@ -77,7 +77,7 @@ stored in your client's own config — that is the one file it may live in.
   in one payload is rejected as a case-fold path collision.
 - Small site you just wrote in the conversation — up to 20 files and 512 KB
   total — send it **inline** as `{"files":[{"path":...,"content":...}]}`.
-- Anything bigger, binary-heavy, or already on disk: `kan publish <folder>`
+- Anything bigger, binary-heavy, or already on disk: `onkan publish <folder>`
   when you have the CLI, otherwise zip it (up to 30 MB; a site may hold up to
   25 MB extracted) and send it through an **upload ticket**.
 - New accounts hold up to 10 sites; that rises to up to 100 sites once the
@@ -94,7 +94,7 @@ ignores a site's own `404.html`.
 - **Browser-history router (React Router, TanStack Router, Vue Router), React
   Router framework SPA mode:** switch on the site's **single-page-app
   fallback**: `update_site {id, spa: true}`, `PATCH /api/sites/{id}`
-  `{"spa": true}`, `POST /api/publish?site={id}&spa=on`, `kan publish dist
+  `{"spa": true}`, `POST /api/publish?site={id}&spa=on`, `onkan publish dist
   --site <id> --spa on`, or `spa: on` in the action. Every address with no file
   behind it then opens the top-level `index.html`. It is off by default and
   stays as set across publishes. It never applies to a path whose last part
@@ -116,9 +116,9 @@ ignores a site's own `404.html`.
   `images: { unoptimized: true }`; publish `out/`. Without `trailingSlash` every
   route address except `/` (such as `/about`) is a 404 on a direct visit.
 
-With the CLI, publish the build folder itself: `kan publish dist --site <id>`
+With the CLI, publish the build folder itself: `onkan publish dist --site <id>`
 (add `--spa on` for a browser-history router), after a look with
-`kan serve dist`. Without it, zip the **contents** of the build folder, not the
+`onkan serve dist`. Without it, zip the **contents** of the build folder, not the
 folder itself (`cd dist && zip -r ../site.zip .`), so `index.html` is at the
 top, and send it through an upload ticket. Without hash routing or the fallback, dynamic routes work
 on a direct visit only for ids that were pre-rendered or copied. Full
@@ -143,36 +143,37 @@ recipes: https://docs.kan.fyi/reference/react-and-vite-apps/
   Then call `get_site` for the outcome. A ticket is spent by one use, success
   or failure; mint another if you need to retry.
 
-## Publishing with the kan CLI
+## Publishing with the onkan CLI
 
-`kan` is a single binary from
+`onkan` is a single binary from
 https://github.com/kanfyi/kan-publish-action/releases (Linux, macOS, Windows).
-Run `kan version` first. If it is missing, **ask the human** before
-downloading it; the install commands, with the checksum check, are at
-https://docs.kan.fyi/agents/kan-cli/. Version 0.2.0 has `publish`, `status`
-and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later, and
-`kan build` needs 0.4.0 or later.
+Run `onkan version` first. It was called `kan` before 0.7.0: if only `kan`
+is installed, use it the same way, with the same commands. If neither is
+there, **ask the human** before downloading it; the install commands, with the checksum check, are at
+https://docs.kan.fyi/agents/onkan-cli/. Version 0.2.0 has `publish`, `status`
+and `rename-subdomain`; `onkan serve` and `onkan check` need 0.3.0 or later, and
+`onkan build` needs 0.4.0 or later.
 
-- `kan publish <dir> --site <id>` — replaces the whole site with the folder
+- `onkan publish <dir> --site <id>` — replaces the whole site with the folder
   and waits up to 2 minutes for the outcome (`--wait 300s` for longer).
   `--spa on|off` switches the single-page-app fallback; left out, the site
-  keeps its setting. The site must exist: `kan` never creates one.
+  keeps its setting. The site must exist: `onkan` never creates one.
 - Publish the **built output** (such as `dist`), never the app's own folder.
-  `kan` refuses a folder with `node_modules` at its top, and one with
+  `onkan` refuses a folder with `node_modules` at its top, and one with
   `package.json` at its top unless it also has an `index.html` there, so an
   app that is not installed yet can still get through: check the folder you
   name yourself. It checks the folder by the
   server's rules before sending anything, and warns about files the site
   cannot serve and a missing top-level `index.html`. Read the warnings.
-- stdout carries only the live URL (`url="$(kan publish dist --site <id>)"`);
+- stdout carries only the live URL (`url="$(onkan publish dist --site <id>)"`);
   everything else is on stderr.
-- `kan status --site <id>` reads the outcome again, with the same exit codes.
-- `kan serve [<dir>]` (0.3.0+) previews the folder on localhost the way
+- `onkan status --site <id>` reads the outcome again, with the same exit codes.
+- `onkan serve [<dir>]` (0.3.0+) previews the folder on localhost the way
   kan.fyi serves it. It needs no token and sends nothing from the folder.
   A path that will 404 on kan.fyi 404s there too, and the terminal says why.
-  It runs until stopped, so start it in the background: `kan serve dist --port 0 > url.txt &`,
+  It runs until stopped, so start it in the background: `onkan serve dist --port 0 > url.txt &`,
   read the URL from `url.txt`, and stop it when you are done.
-- `kan check [<dir>]` (0.3.0+) says what a folder is: files to publish, an
+- `onkan check [<dir>]` (0.3.0+) says what a folder is: files to publish, an
   app with the command that builds it and the folder to publish, or why
   kan.fyi cannot host it. It runs nothing, needs no token and writes only to
   stderr; exit 0 means nothing it found stands in the way. From 0.4.0 it
@@ -181,26 +182,26 @@ and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later, and
   source. In 0.3.0 it calls both files to publish, so if the folder's
   `package.json` has a `build` script, run it and check the folder it writes
   instead. From 0.5.0 it also checks a built folder's names, sizes and file
-  types as `kan publish` does, says which files a publish leaves out and which
+  types as `onkan publish` does, says which files a publish leaves out and which
   page names them, and exits 1 for a folder those checks refuse. The
   frameworks it knows and the setting each needs:
   https://docs.kan.fyi/reference/frameworks/
-- `kan build [<dir>]` (0.4.0+) runs the app's own build script, the one
-  `kan check` names (`npm run build`, or pnpm, yarn or bun), and nothing
+- `onkan build [<dir>]` (0.4.0+) runs the app's own build script, the one
+  `onkan check` names (`npm run build`, or pnpm, yarn or bun), and nothing
   else. It installs nothing: run the install first. An app set up to need a
-  server is not built, and gets the `kan check` report. On exit 0, stdout is
+  server is not built, and gets the `onkan check` report. On exit 0, stdout is
   the folder to publish, such as `./dist`, and nothing else; on exit 1 stdout
   is empty, so read stderr and do not publish. Publish the folder with
-  `kan publish <folder> --site <id>` as a separate command, adding
+  `onkan publish <folder> --site <id>` as a separate command, adding
   `--spa on` when the `Next:` lines on stderr end in it. Never pass
-  `kan build`'s output to `kan publish` inside `$( )`: the shell drops
-  `kan build`'s exit code there. The build is the app's own code and runs as
+  `onkan build`'s output to `onkan publish` inside `$( )`: the shell drops
+  `onkan build`'s exit code there. The build is the app's own code and runs as
   the human, so build only an app they asked you to build. It starts without
   any `KANFYI_` variable, `KANFYI_PAT` included, which keeps the token out of
   the build's environment and no more: do not tell the human a build cannot
-  read it. When `kan build` is stopped, the build script can run on to its end
+  read it. When `onkan build` is stopped, the build script can run on to its end
   on Windows and where `/bin/sh` is dash (Ubuntu). It has not run on macOS.
-- `kan rename-subdomain <id> <new-id>` — the same rename rules as
+- `onkan rename-subdomain <id> <new-id>` — the same rename rules as
   `update_site {site, subdomain}`.
 
 | exit | outcome | what you do |
@@ -209,16 +210,16 @@ and `rename-subdomain`; `kan serve` and `kan check` need 0.3.0 or later, and
 | 1 | `failed` or an error | read stderr, fix exactly what it names, publish again to the SAME id. On `KANFYI_TOKEN` errors, stop and ask the human |
 | 1 | `unpublished` (stderr says `outcome: unpublished`) | report it; publish again only if the human asks |
 | 2 | `held` | nothing. **Never publish again** — tell the human it is in review |
-| 3 | `pending` when the wait ran out | `kan status --site <id>` later; do not publish again |
+| 3 | `pending` when the wait ran out | `onkan status --site <id>` later; do not publish again |
 
-`kan build` needs 0.4.0 or later, as `kan version` says. With an older `kan`,
+`onkan build` needs 0.4.0 or later, as `onkan version` says. With an older `onkan`,
 build with the app's own script (`npm run build`) and publish its output
-folder. `kan help` (0.4.0+) lists the commands, and `--help` after a command
+folder. `onkan help` (0.4.0+) lists the commands, and `--help` after a command
 prints its usage. Not in a release yet: a browser sign-in that stores the
 token. Do not run it.
 
 In GitHub Actions use `kanfyi/kan-publish-action@v1` with `token`, `site` and
-`dir` inputs; it runs the same `kan publish`. Keep the token on that step
+`dir` inputs; it runs the same `onkan publish`. Keep the token on that step
 only, never on the build step.
 
 ## Publishing over HTTP
@@ -328,7 +329,7 @@ flag is a warning, not a cleaning.
 | `held` | queued for human review — something in the upload needs a look before it is served | **nothing. Never retry a held publish** — the content is already queued, and retrying cannot speed it up. Tell the human it is in review. |
 | `failed` | the publish did not complete; the reason is in the answer | fix exactly what the reason names, then `update_site` with the SAME id |
 | `unpublished` | not currently being served | report it; republish only if the human asks |
-| `pending` | still publishing | call `get_site` (or `kan status`) again in a few seconds |
+| `pending` | still publishing | call `get_site` (or `onkan status`) again in a few seconds |
 
 The one rule that outranks all others: **never create a second site because
 the first answer was `held`, `pending`, or unclear.** The publish you already

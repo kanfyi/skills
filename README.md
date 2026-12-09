@@ -9,7 +9,7 @@ npx skills add kanfyi/skills
 
 | Skill | What it teaches your agent |
 |---|---|
-| [`kan-publish`](skills/kan-publish/SKILL.md) | Publishing to kan.fyi: which door to use (the kan MCP tools, the `kan` CLI for a folder on disk, or the HTTP API), building an app with `kan check` and, from 0.4.0, `kan build`, previewing a folder with `kan serve`, shaping a payload that publishes, reading the five publish outcomes, and handling the access token safely. |
+| [`kan-publish`](skills/kan-publish/SKILL.md) | Publishing to kan.fyi: which door to use (the kan MCP tools, the `onkan` CLI for a folder on disk, or the HTTP API), building an app with `onkan check` and, from 0.4.0, `onkan build`, previewing a folder with `onkan serve`, shaping a payload that publishes, reading the five publish outcomes, and handling the access token safely. |
 
 The skill expects a kan.fyi access token in `$KANFYI_PAT`. Mint one at
 https://app.kan.fyi/settings/tokens. Docs: https://docs.kan.fyi.
