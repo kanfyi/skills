@@ -124,6 +124,38 @@ top, and send it through an upload ticket. Without hash routing or the fallback,
 on a direct visit only for ids that were pre-rendered or copied. Full
 recipes: https://docs.kan.fyi/reference/react-and-vite-apps/
 
+## Forms, databases and CMSs
+
+kan.fyi runs no code of yours on a server, but a site's pages may call services
+that do. When a site needs one, build it on such a service; never on a secret
+key in the site's files.
+
+- **A form** (contact, RSVP, waitlist): a form service such as Tally,
+  Formspree or Google Forms. Never give a form with a password field an
+  `action` on another site's address: kan.fyi's scan takes that site down,
+  whatever it is for. Sign people in with the service's own library or hosted
+  sign-in page.
+- **A database:** Supabase or Firebase from the browser, with only the key
+  meant for browsers (Supabase anon or `sb_publishable_` key, Firebase web
+  config). Switch on Supabase row-level security, or write Firebase security
+  rules, for every table before the address is shared, and tell the person you
+  are helping that the rules are what protect the data.
+- **A CMS** (Sanity, Storyblok, Contentful): fetch the content when the site is
+  built, not in the browser, so WhatsApp's link preview sees it. Rebuild and
+  publish from CI when the content changes. The CMS's read token is a build
+  secret.
+- **An AI feature, payments, email:** these need a key that must stay secret,
+  so they need a server of their own, at another host. Say so; do not put the
+  key in the files.
+
+Anyone who can open a site can read its files. Before you publish, make sure no
+secret key is in them: a Stripe `sk_live_` key, an AI provider's API key, a
+Supabase `service_role` or `sb_secret_` key, a GitHub token, an AWS access key.
+If one was published, the live outcome's `detail` and `check_site` say so (they
+name the kind of key and never the key): tell the person straight away that
+the key is public until they revoke it where it was made, then publish again
+without it. Guide: https://docs.kan.fyi/reference/forms-and-data/
+
 ## Publishing over MCP
 
 - `create_site {files}` — a new site. The call blocks a few seconds and
@@ -149,11 +181,12 @@ recipes: https://docs.kan.fyi/reference/react-and-vite-apps/
 publish goes live, call `check_site {site}`. It answers for your own sites
 only, changes nothing, and returns:
 
-- `findings`, errors first. An `error` is something a visitor sees broken: a
-  file a page loads or links to that answers 404 (the `detail` says why, such
-  as letter case or a missing `.html`), an app's source published instead of
-  its build (`source_not_built`: build it and publish the output folder), or
-  routes that need `update_site {site, spa: true}`. A `warning` works, worse
+- `findings`, errors first. An `error` must be fixed: a `secret_key` in the
+  site's files (see Forms, databases and CMSs), or something a visitor sees
+  broken: a file a page loads or links to that answers 404 (the `detail` says
+  why, such as letter case or a missing `.html`), an app's source published
+  instead of its build (`source_not_built`: build it and publish the output
+  folder), or routes that need `update_site {site, spa: true}`. A `warning` works, worse
   than it could: no viewport tag, or no `og:title`, `og:description` or
   `og:image` for the preview WhatsApp shows when the link is shared.
 - a screenshot of the live release as an image, when kan.fyi has one. Look at
@@ -346,7 +379,7 @@ flag is a warning, not a cleaning.
 
 | outcome | meaning | what you do |
 |---|---|---|
-| `live` | serving now; the answer carries the URL (a private site gets a dashboard-preview note instead) | call `check_site` and fix any errors it reports, then report the URL |
+| `live` | serving now; the answer carries the URL (a private site gets a dashboard-preview note instead). A `detail` on it can be a secret key warning | call `check_site` and fix any errors it reports, then report the URL. Relay a secret key warning first |
 | `held` | queued for human review — something in the upload needs a look before it is served | **nothing. Never retry a held publish** — the content is already queued, and retrying cannot speed it up. Tell the human it is in review. |
 | `failed` | the publish did not complete; the reason is in the answer | fix exactly what the reason names, then `update_site` with the SAME id |
 | `unpublished` | not currently being served | report it; republish only if the human asks |
