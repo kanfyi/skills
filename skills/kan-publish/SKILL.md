@@ -276,6 +276,31 @@ In GitHub Actions use `kanfyi/kan-publish-action@v1` with `token`, `site` and
 `dir` inputs; it runs the same `onkan publish`. Keep the token on that step
 only, never on the build step.
 
+## Refresh a site on a schedule
+
+kan.fyi runs no code, so it never rebuilds a site by itself. When the human
+wants a page refreshed with fresh data (daily, hourly), the build runs in their
+own CI on a schedule and publishes through a **publish hook**: a secret URL that
+publishes a zip to one site and can do nothing else.
+
+1. The human makes the hook: the site's Settings tab → Publish hooks. No MCP
+   tool or API call creates one, so ask them; the URL is shown to them once.
+2. Tell them to store it as a CI secret named `KANFYI_HOOK` (GitHub: Settings →
+   Secrets and variables → Actions), with any API key the build needs. Never
+   ask them to paste the hook URL or a key into the conversation, and never
+   write either into a file in the repository.
+3. Write the workflow: a `schedule` trigger plus `workflow_dispatch`, the
+   build, then
+
+```
+cd dist && zip -qr ../site.zip . && cd ..
+curl -fsS --retry 3 -H 'Content-Type: application/zip' --data-binary @site.zip "$KANFYI_HOOK"
+```
+
+Do not put an access token (`KANFYI_PAT`) in a scheduled workflow: it can
+publish to every site on the account, the hook only to one. A site can have
+up to 5 hooks. Guide: https://docs.kan.fyi/agents/scheduled-refresh/
+
 ## Publishing over HTTP
 
 New site, inline:
